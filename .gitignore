@@ -1,0 +1,5 @@
+__pycache__/
+*.pyc
+.env
+services/.env
+data/daily_quiz.json
