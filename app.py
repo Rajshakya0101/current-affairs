@@ -12,6 +12,8 @@ from utils.cache_handler import get_cached_quiz, save_cache
 
 load_dotenv()
 
+MIN_QUESTIONS = 15
+
 app = Flask(__name__)
 CORS(app)
 
@@ -37,10 +39,11 @@ def get_quiz():
 
         if not refresh:
             cached_quiz = get_cached_quiz()
-            if cached_quiz:
+            cached_questions = cached_quiz.get("questions", []) if cached_quiz else []
+            if cached_quiz and isinstance(cached_questions, list) and len(cached_questions) >= MIN_QUESTIONS:
                 return jsonify(cached_quiz)
 
-        articles = fetch_news()[:3]
+        articles = fetch_news()[:5]
         all_questions = []
 
         for article in articles:
@@ -52,7 +55,19 @@ def get_quiz():
             if not mcqs or not isinstance(mcqs, list) or len(mcqs) == 0:
                 mcqs = generate_mcqs(article)
 
-            all_questions.extend(mcqs)
+            if len(mcqs) < 3:
+                fallback_mcqs = generate_mcqs(article)
+                mcqs.extend(fallback_mcqs[: 3 - len(mcqs)])
+
+            all_questions.extend(mcqs[:3])
+
+        if len(all_questions) < MIN_QUESTIONS and articles:
+            for article in articles:
+                if len(all_questions) >= MIN_QUESTIONS:
+                    break
+                all_questions.extend(generate_mcqs(article))
+
+        all_questions = all_questions[:MIN_QUESTIONS]
 
         if not all_questions:
             return jsonify({
